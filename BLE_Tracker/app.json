@@ -1,0 +1,11 @@
+{
+  "name": "GPSTracker",
+  "displayName": "GPSTracker",
+  "slug": "bletracker",
+  "owner": "kartikrakeshs-team",
+  "extra": {
+    "eas": {
+      "projectId": "80301ff7-6721-4d32-903b-5d95da0a3c4c"
+    }
+  }
+}
