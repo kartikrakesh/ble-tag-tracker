@@ -1,97 +1,85 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# BLE Tag Tracker
 
-# Getting Started
+A Bluetooth Low Energy (BLE) tracker built with an ESP32-WROOM and a React Native Android app.
+Nearby phones running the app in Finder mode report the tag's approximate position, and the
+owner's phone uses signal strength (RSSI) to find it at close range.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## How it works
 
-## Step 1: Start Metro
+1. The ESP32 tag broadcasts an ID that changes every 15 minutes, derived from a secret 32-byte key.
+2. A phone in **Finder** mode hears the tag, encrypts its own location, and uploads it to Firebase.
+3. The **Owner** phone, which holds the same key, downloads and decrypts the location and shows it on a map.
+4. When the tag is close, the app switches to close-range finding using RSSI.
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## Project structure
 
-To start the Metro dev server, run the following command from the root of your React Native project:
-
-```sh
-# Using npm
-npm start
-
-# OR using Yarn
-yarn start
+```
+Arduino Code/
+  BLE_Tracker.ino      ESP32 firmware
+  generate_keys.py     Generates the tag's secret key
+BLE_Tracker/           React Native app
 ```
 
-## Step 2: Build and run your app
+## Step 1: Generate the secret key with Python
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+Every tag needs its own secret key. No key is included in this repository, so generate one first.
 
-### Android
+**You need:** Python 3 ([python.org](https://www.python.org/downloads/))
 
-```sh
-# Using npm
-npm run android
-
-# OR using Yarn
-yarn android
+```bash
+cd "Arduino Code"
+python generate_keys.py
 ```
 
-### iOS
+Keep the generated key private. You need the same 32-byte key in two places, in two formats:
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
+| Where | Format | Example (not a real key) |
+|---|---|---|
+| ESP32 firmware | 32 hex bytes | `0x01, 0x02, 0x03, ...` |
+| Android app | 64 hex characters, no spaces | `010203...` |
 
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+> **Never commit your real key.** Anyone who has it can decrypt the tag's location.
 
-```sh
-bundle install
-```
+## Step 2: Flash the ESP32
 
-Then, and every time you update your native dependencies, run:
+1. Install the [Arduino IDE](https://www.arduino.cc/en/software) and add the **esp32 by Espressif Systems** board package.
+2. Open `Arduino Code/BLE_Tracker.ino`. If the IDE offers to move it into a folder named `BLE_Tracker`, accept.
+3. Put your generated key in the firmware's key array.
+4. Select **ESP32 Dev Module** and the correct port, then click **Upload**.
 
-```sh
-bundle exec pod install
-```
+The tag starts advertising when it is powered on.
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+## Step 3: Set up the Android app
 
-```sh
-# Using npm
-npm run ios
+1. Create a Firebase project with **Firestore**, **Anonymous Authentication** and **App Check** enabled.
+2. Add an Android app to it, then save its `google-services.json` in `BLE_Tracker/android/app/`.
+3. Create `BLE_Tracker/secrets.ts` with your own App Check debug token, and register the same token in the Firebase console:
 
-# OR using Yarn
-yarn ios
-```
+   ```ts
+   export const APP_CHECK_DEBUG_TOKEN = 'YOUR_DEBUG_TOKEN';
+   ```
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+4. Install and run the app on a connected Android phone:
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+   ```bash
+   cd BLE_Tracker
+   npm install
+   npx react-native run-android
+   ```
 
-## Step 3: Modify your app
+## Step 4: Pair and track
 
-Now that you have successfully run the app, let's make changes!
+1. Open the app, choose **Owner**, and paste the 64-character key.
+2. Bring the tag close so the app can sync its clock.
+3. On a second phone, choose **Finder** to report the tag's position.
+4. Use the map to get near the tag, then **Find nearby** to locate it.
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
+## Security
 
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
+- Locations are encrypted on the phone with XChaCha20-Poly1305 before upload.
+- Tag IDs are derived with HMAC-SHA256 and change every 15 minutes.
+- Keep `google-services.json`, `secrets.ts` and your tag key out of Git.
 
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
+## Author
 
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+Kartik Rakesh ([@kartikrakesh](https://github.com/kartikrakesh))
